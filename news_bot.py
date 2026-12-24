@@ -1,4 +1,20 @@
 import requests, time, feedparser, datetime, os
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import os
+
+def _keep_alive():
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK")
+        def log_message(self, *a):
+            pass
+    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
+
+threading.Thread(target=_keep_alive, daemon=True).start()
+
 
 TOKEN = os.environ.get("TOKEN")
 CHAT_ID = -1005960008923
