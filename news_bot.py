@@ -32,19 +32,19 @@ def get_levels(symbol):
         return close, support, resistance, change
     except:
         return None
-       def get_top_picks():
-    results = []
-    for s in STOCKS:
-        r = get_levels(s)
+       def get_top_pick
+        results = []
+        for s in stocks:
+        r= get_levels()
         if r:
             close, sup, res, chg = r
             results.append((s, close, sup, res, chg))
     if not results:
         return None, None
-    results.sort(key=lambda x: x[4])
-    down = results[0]
-    up = results[-1]
-    return up, down
+        results.sort(key=lambda x:x[4]
+        dwon = results[0]
+        up = results[-1]
+        return up, dwon
     
 
 
