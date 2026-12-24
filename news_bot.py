@@ -45,14 +45,15 @@ def get_levels(symbol):
     up = results[-1]
     return up, down
 
-def send_picks():
-    up, down = get_top_picks()
-    if not up or not down: return
-    msg = f"📊 *आज के 2 Stock Picks - 8-9 AM*\n\n⬆️ *{up[0]} - ऊपर जाएगा*\nSpot: {up[1]}\nResistance: {up[3]} - इसके ऊपर Breakout हुआ तो और तेजी आएगी\nSupport: {up[2]} - इसके नीचे गया तो View गलत हो जाएगा\nकारण: कल तेजी में बंद हुआ है और खबरें भी अच्छी हैं, इसलिए ऊपर जाने की उम्मीद है।\n\n⬇️ *{down[0]} - नीचे जाएगा*\nSpot: {down[1]}\nSupport: {down[2]} - इसके नीचे Breakdown हुआ तो और गिरावट आएगी\nResistance: {down[3]} - इसके ऊपर गया तो View गलत हो जाएगा\nकारण: कल कमजोरी में बंद हुआ है और खबरें भी कमजोर हैं, इसलिए नीचे जाने की उम्मीद है।\n\n⚠️ ये सिर्फ Analysis है, 100% Guarantee नहीं है।"
-    send_message(msg)
 
 
 TOKEN = os.environ.get("TOKEN")
+def send_picks():
+    up, down = get_top_picks()
+    if not up or not down:
+        return
+    msg = "UP: " + up[0] + " Spot " + str(up[1]) + " Res " + str(up[3]) + " Sup " + str(up[2]) + " | DOWN: " + down[0] + " Spot " + str(down[1]) + " Sup " + str(down[2]) + " Res " + str(down[3])
+    send_message(msg)
 CHAT_ID = -1005960008923
 
 def send(msg):
