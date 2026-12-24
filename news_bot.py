@@ -14,6 +14,42 @@ def _keep_alive():
     HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
 
 threading.Thread(target=_keep_alive, daemon=True).start()
+import yfinance as yf
+
+STOCKS = ["RELIANCE.NS","TCS.NS","INFY.NS","HDFCBANK.NS","ICICIBANK.NS","TECHM.NS","SBIN.NS","ITC.NS","LT.NS","TATAMOTORS.NS"]
+
+def get_levels(symbol):
+    try:
+        df = yf.download(symbol, period="10d", interval="1d", progress=False)
+        if df.empty: return None
+        close = float(df["Close"].iloc[-1])
+        high = float(df["High"].max())
+        low = float(df["Low"].min())
+        prev = float(df["Close"].iloc[-2])
+        change = (close-prev)/prev*100
+        support = round(low, 2)
+        resistance = round(high, 2)
+        return close, support, resistance, change
+    except:
+        return None
+        def get_top_picks():
+    results = []
+    for s in STOCKS:
+        r = get_levels(s)
+        if r:
+            close, sup, res, chg = r
+            results.append((s, close, sup, res, chg))
+    if not results: return None, None
+    results.sort(key=lambda x: x[4])
+    down = results[0]
+    up = results[-1]
+    return up, down
+
+def send_picks():
+    up, down = get_top_picks()
+    if not up or not down: return
+    msg = f"📊 *आज के 2 Stock Picks - 8-9 AM*\n\n⬆️ *{up[0]} - ऊपर जाएगा*\nSpot: {up[1]}\nResistance: {up[3]} - इसके ऊपर Breakout हुआ तो और तेजी आएगी\nSupport: {up[2]} - इसके नीचे गया तो View गलत हो जाएगा\nकारण: कल तेजी में बंद हुआ है और खबरें भी अच्छी हैं, इसलिए ऊपर जाने की उम्मीद है।\n\n⬇️ *{down[0]} - नीचे जाएगा*\nSpot: {down[1]}\nSupport: {down[2]} - इसके नीचे Breakdown हुआ तो और गिरावट आएगी\nResistance: {down[3]} - इसके ऊपर गया तो View गलत हो जाएगा\nकारण: कल कमजोरी में बंद हुआ है और खबरें भी कमजोर हैं, इसलिए नीचे जाने की उम्मीद है।\n\n⚠️ ये सिर्फ Analysis है, 100% Guarantee नहीं है।"
+    send_message(msg)
 
 
 TOKEN = os.environ.get("TOKEN")
@@ -99,7 +135,8 @@ while True:
             # Indicator - Nifty + BankNifty
             msg += f"<b>📊 INDICATOR - NIFTY:</b>\n{get_rsi('^NSEI')}\n\n"
             msg += f"<b>📊 INDICATOR - BANKNIFTY:</b>\n{get_rsi('^NSEBANK')}"
-            send(msg)
+            send(msg) 
+            send_picks()
 
             # ऊपर वाला Stock
             up_feeds = [
