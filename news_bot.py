@@ -32,10 +32,8 @@ def get_levels(symbol):
         return close, support, resistance, change
     except:
         return None
-      def get_top_picks(): x=sorted([(s,)+get_levels(s) for s in STOCKS if get_levels(s)],key=lambda z:z[4]); return (x[-1],x[0]) if x else (None,None)
+def get_top_picks(): x=sorted([(s,)+get_levels(s) for s in STOCKS if get_levels(s)],key=lambda z:z[4]); return (x[-1],x[0]) if x else (None,None)
     
-
-
 TOKEN = os.environ.get("TOKEN")
 def send_picks():
     up, down = get_top_picks()
