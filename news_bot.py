@@ -1,6 +1,46 @@
 import requests, time, feedparser, datetime, os
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import os
 
+def _keep_alive():
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK")
+        def log_message(self, *a):
+            pass
+    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
+
+threading.Thread(target=_keep_alive, daemon=True).start()
+import yfinance as yf
+
+STOCKS = ["RELIANCE.NS","TCS.NS","INFY.NS","HDFCBANK.NS","ICICIBANK.NS","TECHM.NS","SBIN.NS","ITC.NS","LT.NS","TATAMOTORS.NS"]
+
+def get_levels(symbol):
+    try:
+        df = yf.download(symbol, period="10d", interval="1d", progress=False)
+        if df.empty: return None
+        close = float(df["Close"].iloc[-1])
+        high = float(df["High"].max())
+        low = float(df["Low"].min())
+        prev = float(df["Close"].iloc[-2])
+        change = (close-prev)/prev*100
+        support = round(low, 2)
+        resistance = round(high, 2)
+        return close, support, resistance, change
+    except:
+        return None
+def get_top_picks(): x=sorted([(s,)+get_levels(s) for s in STOCKS if get_levels(s)],key=lambda z:z[4]); return (x[-1],x[0]) if x else (None,None)
+    
 TOKEN = os.environ.get("TOKEN")
+def send_picks():
+    up, down = get_top_picks()
+    if not up or not down:
+        return
+    msg = "UP: " + up[0] + " Spot " + str(up[1]) + " Res " + str(up[3]) + " Sup " + str(up[2]) + " | DOWN: " + down[0] + " Spot " + str(down[1]) + " Sup " + str(down[2]) + " Res " + str(down[3])
+    send_message(msg)
 CHAT_ID = -1005960008923
 
 def send(msg):
@@ -83,7 +123,8 @@ while True:
             # Indicator - Nifty + BankNifty
             msg += f"<b>📊 INDICATOR - NIFTY:</b>\n{get_rsi('^NSEI')}\n\n"
             msg += f"<b>📊 INDICATOR - BANKNIFTY:</b>\n{get_rsi('^NSEBANK')}"
-            send(msg)
+            send(msg) 
+            send_picks()
 
             # ऊपर वाला Stock
             up_feeds = [
@@ -139,67 +180,3 @@ while True:
 
     print("check - wait 15 min")
     time.sleep(900)
-
-import os
-import asyncio
-from telegram import Bot
-
-TOKEN = os.environ.get("TOKEN")
-CHAT_ID = os.environ.get("CHAT_ID")
-
-bot = Bot(token=TOKEN)
-
-# 1. सुबह 8:30 - 4-5 Stocks सिर्फ News
-async def morning_news():
-    msg = """📊 *आज के 4-5 Stocks - News के हिसाब से*
-
-🟢 *STOCK 1* ⬆️
-**Hindi में News Bold में - किस कारण से ऊपर जाएगा**
-
-🔴 *STOCK 2* ⬇️
-**Hindi में News Bold में - किस कारण से नीचे आएगा**
-
-🟢 *STOCK 3* ⬆️
-**Hindi में News Bold में**
-
-🔴 *STOCK 4* ⬇️
-**Hindi में News Bold में**
-
-_Note: रोज नए Stocks, Same News Repeat नहीं_
-_Source: Aaj Tak, CNBC, Zee Business_"""
-    await bot.send_message(chat_id=CHAT_ID, text=msg, parse_mode="Markdown")
-
-# 2. सुबह 9:02 - 2 Stocks Full Technical
-async def technical_picks():
-    msg = """🎯 *आज के 2 Main Picks - 9:02 AM*
-
-🟢 *STOCK 1* ⬆️
-RSI: 65 के ऊपर
-Volume: बढ़ा हुआ
-News: ...
-Target: ...
-SL: ...
-
-🔴 *STOCK 2* ⬇️
-RSI: 35 के नीचे
-Volume: बढ़ा हुआ
-News: ...
-Target: ...
-SL: ..."""
-    await bot.send_message(chat_id=CHAT_ID, text=msg, parse_mode="Markdown")
-
-# 3. शाम 7:30 - FII / DII Data
-async def fii_dii():
-    msg = """*TODAY FII & DII DATA :- DATE*
-
-*FII SELL NET 👉 2534.31 Cr. 🔴*
-
-*DII BUY NET 👉 3331.44 Cr. 🟢*
-
-*NET BUYING :- 797.13 Cr. 🟢*"""
-    await bot.send_message(chat_id=CHAT_ID, text=msg, parse_mode="Markdown")
-
-# Time Table
-# 8:30 AM -> morning_news()
-# 9:02 AM -> technical_picks()
-# 7:30 PM -> fii_dii()
