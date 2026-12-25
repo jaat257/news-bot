@@ -16,7 +16,7 @@ def _keep_alive():
 threading.Thread(target=_keep_alive, daemon=True).start()
 import yfinance as yf
 
-STOCKS = ["RELIANCE.NS","TCS.NS","INFY.NS","HDFCBANK.NS","ICICIBANK.NS","TECHM.NS","SBIN.NS","ITC.NS","LT.NS","TATAMOTORS.NS"]
+STOCKS = ["RELIANCE.NS","TCS.NS","INFY.NS","HDFCBANK.NS","ICICIBANK.NS","TECHM.NS","SBIN.NS","ITC.NS","LT.NS","TATAMOTORS.NS","TITAN.NS","ADANIENT.NS","BAJFINANCE.NS","MARUTI.NS","TATASTEEL.NS"]
 
 def get_levels(symbol):
     try:
@@ -33,6 +33,16 @@ def get_levels(symbol):
     except:
         return None
 def get_top_picks(): x=sorted([(s,)+get_levels(s) for s in STOCKS if get_levels(s)],key=lambda z:z[4]); return (x[-1],x[0]) if x else (None,None)
+
+def get_best_5():
+    # 15 me se sabse zyada halchal wale 5 chunega
+    all_data = []
+    for s in STOCKS:
+        lv = get_levels(s)
+        if lv:
+            all_data.append((s, lv[0], lv[1], lv[2], lv[3]))
+    all_data = sorted(all_data, key=lambda z: abs(z[4]), reverse=True)
+    return all_data[:5]
     
 TOKEN = os.environ.get("TOKEN")
 def send_picks():
@@ -63,7 +73,6 @@ def dot(title):
     return "🟡"
 
 def get_rsi(symbol):
-    # Yahoo से Price लेकर RSI निकालना
     try:
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1mo&interval=1d"
         headers = {"User-Agent": "Mozilla/5.0"}
@@ -81,11 +90,10 @@ def get_rsi(symbol):
         else:
             rs = (gains/14) / (losses/14)
             rsi = 100 - (100/(1+rs))
-        # EMA Check
         ema20 = sum(closes[-20:]) / min(20, len(closes))
         price = closes[-1]
-        trend = "EMA से ऊपर 🟢" if price > ema20 else "EMA से नीचे 🔴"
-        signal = "🟢 ऊपर जा सकता है" if rsi < 35 else "🔴 गिर सकता है" if rsi > 65 else "🟡 Sideways"
+        trend = "EMA से ऊपर 🟢⬆️" if price > ema20 else "EMA से नीचे 🔴⬇️"
+        signal = "🟢⬆️ ऊपर जा सकता है" if rsi < 35 else "🔴⬇️ गिर सकता है" if rsi > 65 else "🟡 Sideways"
         return f"RSI: {round(rsi,1)} | Price: {round(price,1)} | {trend} | Signal: {signal}"
     except Exception as e:
         return "Indicator Data नहीं मिला"
@@ -108,9 +116,8 @@ while True:
     h = now.hour
     m = now.minute
 
-    if h == 8 and m < 15:
+    if h == 8 and m < 50:
         try:
-            # Market News
             feed = feedparser.parse("https://news.google.com/rss/search?q=FII+DII+stock+market+America+market&hl=hi&gl=IN&ceid=IN:hi")
             msg = "<b>📈 सुबह 8 बजे - MARKET UPDATE</b>\n\n"
             c = 0
@@ -120,37 +127,55 @@ while True:
                     d = dot(e.title)
                     msg += f"{d} <b>{clean(e.title)}</b>\n\n"
                     c += 1
-            # Indicator - Nifty + BankNifty
             msg += f"<b>📊 INDICATOR - NIFTY:</b>\n{get_rsi('^NSEI')}\n\n"
             msg += f"<b>📊 INDICATOR - BANKNIFTY:</b>\n{get_rsi('^NSEBANK')}"
-            send(msg) 
+            send(msg)
             send_picks()
-
-            # ऊपर वाला Stock
-            up_feeds = [
-                "https://news.google.com/rss/search?q=stock+share+तेजी+बढ़त+profit+record&hl=hi&gl=IN&ceid=IN:hi",
-                "https://www.moneycontrol.com/rss/marketnews.xml",
-                "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms"
-            ]
-            e = get_first(up_feeds)
-            if e:
-                send(f"<b>🟢 आज का STOCK - ऊपर जाएगा</b>\n\n<b>{clean(e.title)}</b>\n\n👉 वजह: News में अच्छी खबर + Indicator में RSI कम है\n👉 Profit / Order की खबर है\n👉 NIFTY Indicator ऊपर देखें - अगर 🟢 है तो Option CALL सोच सकते हो")
-
-            # नीचे वाला Stock
-            down_feeds = [
-                "https://news.google.com/rss/search?q=stock+share+गिरावट+loss+कमजोर&hl=hi&gl=IN&ceid=IN:hi",
-                "https://www.moneycontrol.com/rss/marketnews.xml"
-            ]
-            e = get_first(down_feeds)
-            if e:
-                send(f"<b>🔴 आज का STOCK - नीचे जाएगा</b>\n\n<b>{clean(e.title)}</b>\n\n👉 वजह: News में खराब खबर + Indicator में RSI ज्यादा है\n👉 Loss / गिरावट की खबर है\n👉 NIFTY Indicator ऊपर देखें - अगर 🔴 है तो Option PUT सोच सकते हो")
-
+            # 15 ME SE BEST 5 - ROZ ALAG
+            best5 = get_best_5()
+            send(f"<b>🔥 आज के TOP 5 STOCKS - 15 में से चुने गए</b>\n\n" + "\n".join([f"{i+1}. {s} - {round(ch,2)}% Move" for i,(s,close,sup,res,ch) in enumerate(best5)]))
+            for sym, close, sup, res, ch in best5:
+                try:
+                    q = sym.replace(".NS","")
+                    f2 = feedparser.parse(f"https://news.google.com/rss/search?q={q}+stock+share&hl=hi&gl=IN&ceid=IN:hi")
+                    if f2.entries:
+                        e2 = f2.entries[0]
+                        d2 = dot(e2.title)
+                        arrow = "🟢⬆️" if d2=="🟢" else "🔴⬇️" if d2=="🔴" else "🟡"
+                        send(f"<b>{arrow} {q} - STOCK NEWS</b>\n\n<b>{clean(e2.title)}</b>\n\n👉 वजह: इस Stock में आज सबसे ज्यादा हलचल है, इसलिए आज इस पर नजर रखो।\n👉 Indicator देख के ही फैसला लो।\n\n<b>📊 INDICATOR:</b>\n{get_rsi(sym)}")
+                        time.sleep(2)
+                except:
+                    pass
+            up, down = get_top_picks()
+            if up and down:
+                send(f"<b>🟢⬆️ आज का STOCK - ऊपर जाएगा - {up[0]}</b>\n\n<b>Spot:</b> {up[1]}\n<b>🎯 TARGET:</b> {up[3]} तक जा सकता है\n<b>🛑 SL:</b> {up[2]} के नीचे आते ही निकल जाओ\n\n👉 वजह: News में अच्छी खबर + Indicator में RSI कम है।\n👉 Target यहाँ से {up[3]} तक Possible है।\n👉 SL {up[2]} रखो, इससे नीचे गया तो Loss बढ़ेगा।\n\n<b>📊 INDICATOR:</b>\n{get_rsi(up[0])}")
+                send(f"<b>🔴⬇️ आज का STOCK - नीचे जाएगा - {down[0]}</b>\n\n<b>Spot:</b> {down[1]}\n<b>🎯 TARGET:</b> {down[2]} तक गिर सकता है\n<b>🛑 SL:</b> {down[3]} के ऊपर आते ही निकल जाओ\n\n👉 वजह: News में खराब खबर + Indicator में RSI ज्यादा है।\n👉 Target यहाँ से {down[2]} तक Possible है।\n👉 SL {down[3]} रखो, इससे ऊपर गया तो Loss बढ़ेगा।\n\n<b>📊 INDICATOR:</b>\n{get_rsi(down[0])}")
             time.sleep(3600)
             continue
         except Exception as ex:
             print(ex)
 
-    if h == 18 and m >= 30 and m < 45:
+    if h in [9,10,11,12,13,14,15] and m == 15:
+        try:
+            feed = feedparser.parse("https://news.google.com/rss/search?q=stock+market+Nifty+Sensex&hl=hi&gl=IN&ceid=IN:hi")
+            msg = f"<b>📈 {h}:15 - MARKET UPDATE</b>\n\n"
+            c = 0
+            for e in feed.entries:
+                if e.title not in sent and c < 4:
+                    sent.add(e.title)
+                    d = dot(e.title)
+                    msg += f"{d} <b>{clean(e.title)}</b>\n\n"
+                    c += 1
+            msg += f"<b>📊 INDICATOR - NIFTY:</b>\n{get_rsi('^NSEI')}\n\n"
+            msg += f"<b>📊 INDICATOR - BANKNIFTY:</b>\n{get_rsi('^NSEBANK')}"
+            send(msg)
+            send_picks()
+            time.sleep(3600)
+            continue
+        except Exception as ex:
+            print(ex)
+
+    if h == 18 and m >= 30:
         try:
             feed = feedparser.parse("https://news.google.com/rss/search?q=FII+DII+data+today&hl=hi&gl=IN&ceid=IN:hi")
             msg = "<b>📊 शाम 6:30 - FII / DII DATA - आज का</b>\n\n"
@@ -161,6 +186,7 @@ while True:
                     d = dot(e.title)
                     msg += f"{d} <b>{clean(e.title)}</b>\n\n"
                     c += 1
+            msg += "\n👉 FII ने खरीदा तो Market 🟢⬆️, बेचा तो 🔴⬇️।\n👉 DII Data से पता चलता है कल Market कैसा रह सकता है।"
             send(msg)
             time.sleep(3600)
             continue
